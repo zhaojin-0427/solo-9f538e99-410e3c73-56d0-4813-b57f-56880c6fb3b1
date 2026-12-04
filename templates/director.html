@@ -58,7 +58,7 @@
         <div class="toast hidden" data-toast style="margin-top:12px"></div>
         <div class="btn-row" style="margin-top:12px">
           <button class="btn primary" data-submit>整份提交换稿</button>
-          <span class="hint">当前稿：<strong data-current-rev>—</strong></span>
+          <span class="hint">当前稿：<strong data-current-rev>—</strong>。改词后直接再提交即为新稿，不用等旧回执；丢回执可在下方「换稿回执」原样重发。</span>
         </div>
       </div>
 
@@ -72,6 +72,16 @@
           </table>
         </div>
       </div>
+    </div>
+
+    <div class="panel" data-pending-panel hidden>
+      <h2>换稿回执与重发</h2>
+      <p class="hint">
+        每点一次「整份提交换稿」都是一笔新提交（独立 request_id 与单调序号），<strong>不必等上一笔回执</strong>即可改词再提交。
+        若某笔没收到回执，其内容快照会列在下面：点「原样重发」复用同一 request_id，服务端只处理一次、已入库的仍回原版号。
+        若更新的改稿已经生效，更早的旧提交晚到会被服务端退回（409 stale_submission），不会覆盖新稿。
+      </p>
+      <div class="pending-list" data-pending></div>
     </div>
 
     <div class="panel">

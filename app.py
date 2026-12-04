@@ -46,7 +46,7 @@ def create_app(db_path: str | None = None) -> Flask:
     def handle_validation(exc: ValidationError):
         payload = {"ok": False, "error": exc.error, "message": exc.message}
         payload.update(exc.extra)
-        return jsonify(payload), 400
+        return jsonify(payload), getattr(exc, "status_code", 400)
 
     @app.errorhandler(404)
     def handle_404(_exc):
@@ -75,7 +75,21 @@ def create_app(db_path: str | None = None) -> Flask:
             raise ValidationError("invalid_request_id", "request_id 必须是字符串。")
         if isinstance(request_id, str):
             request_id = request_id.strip() or None
-        return jsonify(store().replace_script(data.get("segments"), request_id))
+        # submit_seq 是导播侧的提交单调序号；兼容几个常见别名。
+        submit_seq = data.get("submit_seq")
+        if submit_seq is None:
+            submit_seq = data.get("client_seq", data.get("order_seq"))
+        client_id = data.get("client_id")
+        if client_id is None:
+            client_id = data.get("director_client_id")
+        return jsonify(
+            store().replace_script(
+                data.get("segments"),
+                request_id,
+                submit_seq=submit_seq,
+                client_id=client_id,
+            )
+        )
 
     @app.post("/api/host/advance")
     def host_advance():

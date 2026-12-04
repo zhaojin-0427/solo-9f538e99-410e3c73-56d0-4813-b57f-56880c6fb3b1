@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -69,6 +70,15 @@ CREATE TABLE IF NOT EXISTS ops (
     created_at TEXT NOT NULL,
     PRIMARY KEY (role, op_id)
 );
+
+-- 导播换稿的提交顺序水位：同一导播渠道（client_id）内，submit_seq 单调递增。
+-- 晚到的旧序号新提交在此被退回；同一 request_id 的原样重发走 ops 幂等回放，不受此限。
+CREATE TABLE IF NOT EXISTS director_channels (
+    client_id        TEXT PRIMARY KEY,
+    last_seq         INTEGER NOT NULL DEFAULT 0,
+    last_request_id  TEXT,
+    updated_at       TEXT NOT NULL
+);
 """
 
 
@@ -77,6 +87,8 @@ def now_iso() -> str:
 
 
 class ValidationError(Exception):
+    status_code = 400
+
     def __init__(self, error: str, message: str, **extra: Any):
         super().__init__(message)
         self.error = error
@@ -92,6 +104,61 @@ class DuplicateSegmentError(ValidationError):
             duplicates=duplicates,
             active_revision=active_revision,
         )
+
+
+class StaleSubmissionError(ValidationError):
+    """更旧的换稿提交在更新的改稿生效后才晚到：必须退回，不能让旧稿反超。"""
+
+    status_code = 409
+
+    def __init__(
+        self,
+        submit_seq: int,
+        last_seq: int,
+        active_revision: int | None,
+        active_request_id: str | None,
+    ):
+        rev_text = str(active_revision) if active_revision is not None else "—"
+        super().__init__(
+            "stale_submission",
+            f"更早的换稿提交（序号 {submit_seq}）晚到：本渠道已处理到序号 {last_seq}，"
+            f"当前生效稿为 v{rev_text}，该旧稿已退回，不会覆盖改稿。",
+            submit_seq=submit_seq,
+            last_seq=last_seq,
+            active_revision=active_revision,
+            active_request_id=active_request_id,
+        )
+
+
+def normalize_submit_seq(raw: Any) -> int | None:
+    """校验导播提交序号：可选；给出时必须是 1..10^12 的整数（布尔不算）。"""
+    if raw is None:
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        raise ValidationError(
+            "invalid_submit_seq", "submit_seq 必须是正整数（导播提交的单调序号）。"
+        )
+    if raw < 1 or raw > 1_000_000_000_000:
+        raise ValidationError(
+            "invalid_submit_seq", "submit_seq 超出允许范围（1..10^12）。"
+        )
+    return raw
+
+
+def normalize_client_id(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ValidationError("invalid_client_id", "client_id 必须是字符串。")
+    client_id = raw.strip()
+    if not client_id:
+        return None
+    if len(client_id) > 64 or re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", client_id) is None:
+        raise ValidationError(
+            "invalid_client_id",
+            "client_id 只能包含字母、数字、点、下划线、冒号、连字符，且不超过 64 字符。",
+        )
+    return client_id
 
 
 def normalize_segments(raw: Any) -> list[dict[str, str]]:
@@ -211,7 +278,7 @@ class Store:
     @staticmethod
     def _latest_version(conn: sqlite3.Connection) -> sqlite3.Row | None:
         return conn.execute(
-            "SELECT id, revision, created_at FROM script_versions "
+            "SELECT id, revision, request_id, created_at FROM script_versions "
             "ORDER BY revision DESC LIMIT 1"
         ).fetchone()
 
@@ -299,9 +366,21 @@ class Store:
         }
 
     def replace_script(
-        self, raw_segments: Any, request_id: str | None = None
+        self,
+        raw_segments: Any,
+        request_id: str | None = None,
+        submit_seq: int | None = None,
+        client_id: str | None = None,
     ) -> dict:
-        # 先做幂等查重：同一个提交重发时直接返回上次结果，即使本次请求体不完整。
+        submit_seq = normalize_submit_seq(submit_seq)
+        client_id = normalize_client_id(client_id)
+        # 带序号但没有渠道号时，归入单一导播渠道（单实例导播台假设）。
+        channel_id = client_id if client_id is not None else (
+            "__default__" if submit_seq is not None else None
+        )
+
+        # 先做幂等查重：同一个提交（同 request_id、同内容快照）原样重发时直接返回
+        # 上次结果，即使本次请求体不完整、或它的序号已经落后于更新的提交。
         if request_id:
             with self._lock, self._conn() as conn:
                 op = self._op(conn, "director", request_id)
@@ -318,7 +397,7 @@ class Store:
                 exc.extra["active_revision"] = (
                     version["revision"] if version else None
                 )
-                raise
+            raise
 
         with self._lock, self._conn() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -332,6 +411,24 @@ class Store:
                         )
                         conn.commit()
                         return result
+
+                # 顺序水位：更新的改稿一旦已处理（last_seq 更大），先前那笔尚未入库的
+                # 旧序号新提交即使晚到也必须退回，绝不能让旧稿新增版本反超生效稿。
+                if channel_id is not None and submit_seq is not None:
+                    channel = conn.execute(
+                        "SELECT last_seq, last_request_id FROM director_channels "
+                        "WHERE client_id = ?",
+                        (channel_id,),
+                    ).fetchone()
+                    last_seq = channel["last_seq"] if channel else 0
+                    if submit_seq <= last_seq:
+                        latest = self._latest_version(conn)
+                        raise StaleSubmissionError(
+                            submit_seq,
+                            last_seq,
+                            latest["revision"] if latest else None,
+                            channel["last_request_id"] if channel else None,
+                        )
 
                 latest = self._latest_version(conn)
                 revision = (latest["revision"] if latest else 0) + 1
@@ -362,6 +459,17 @@ class Store:
                         "VALUES ('director', ?, 'replace_script', NULL, 0, ?, ?)",
                         (request_id, revision, created_at),
                     )
+                if channel_id is not None and submit_seq is not None:
+                    conn.execute(
+                        "INSERT INTO director_channels"
+                        "(client_id, last_seq, last_request_id, updated_at) "
+                        "VALUES (?, ?, ?, ?) "
+                        "ON CONFLICT(client_id) DO UPDATE SET "
+                        "last_seq = excluded.last_seq, "
+                        "last_request_id = excluded.last_request_id, "
+                        "updated_at = excluded.updated_at",
+                        (channel_id, submit_seq, request_id, created_at),
+                    )
                 conn.commit()
             except Exception:
                 conn.rollback()
@@ -373,6 +481,8 @@ class Store:
             "revision": revision,
             "segment_count": len(segments),
             "created_at": created_at,
+            "submit_seq": submit_seq,
+            "client_id": channel_id,
             "segments": segments,
         }
 
@@ -648,6 +758,7 @@ class Store:
             return {
                 "ok": True,
                 "revision": latest["revision"] if latest else None,
+                "current_request_id": latest["request_id"] if latest else None,
                 "script_updated_at": latest["created_at"] if latest else None,
                 "segments": segments,
                 "broadcast": entries,
