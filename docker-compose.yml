@@ -1,0 +1,14 @@
+services:
+  prompter:
+    build: .
+    image: bilingual-prompter:local
+    ports:
+      - "8000:8000"
+    environment:
+      PROMPTER_DB: /data/prompter.sqlite3
+    volumes:
+      - prompter-data:/data
+    restart: unless-stopped
+
+volumes:
+  prompter-data:

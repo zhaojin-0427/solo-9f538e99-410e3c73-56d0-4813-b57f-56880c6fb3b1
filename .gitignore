@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+/prompter.sqlite3
+/prompter.sqlite3-*
+/data/
+node_modules/

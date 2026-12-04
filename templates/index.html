@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>双语提词台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">双语提词台</span>
+    <nav>
+      <a href="/director">导播台</a>
+      <a href="/host">主持人窗口</a>
+      <a href="/interpreter">译员窗口</a>
+    </nav>
+  </div>
+  <div class="wrap">
+    <div class="panel">
+      <h1>双语直播提词台</h1>
+      <p class="hint">导播整份录入稿件；主持人按最新稿翻段上屏；译员沿播出记录追读译文快照。</p>
+    </div>
+    <div class="grid two">
+      <a class="panel" href="/director" style="display:block;color:inherit">
+        <h2>导播台</h2>
+        <p class="hint">录入原稿与译稿、整份换稿、查看播出记录与两位读稿人的进度。</p>
+      </a>
+      <a class="panel" href="/host" style="display:block;color:inherit">
+        <h2>主持人窗口</h2>
+        <p class="hint">只看当前段原稿，按最新稿顺序翻到第一个未播段号。</p>
+      </a>
+      <a class="panel" href="/interpreter" style="display:block;color:inherit">
+        <h2>译员窗口</h2>
+        <p class="hint">按播出记录追读配对的译文快照，追平后停在原段。</p>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

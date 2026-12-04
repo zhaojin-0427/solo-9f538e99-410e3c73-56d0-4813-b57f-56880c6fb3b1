@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>译员读稿窗</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-role="interpreter">
+  <div class="topbar">
+    <span class="brand">译员读稿窗</span>
+    <nav><a href="/director">导播台</a><a href="/host">主持人</a><a href="/interpreter" class="active">译员</a></nav>
+    <span class="spacer"></span>
+    <span class="conn" data-conn>连接中…</span>
+  </div>
+  <div class="reader wrap wide">
+    <div class="reader-head">
+      <span class="seg-badge" data-seg>—</span>
+      <span data-badges></span>
+    </div>
+    <div class="reader-card" data-card>
+      <div class="primary" data-translation></div>
+      <div class="secondary" data-original></div>
+    </div>
+    <div class="reader-card reader-empty hidden" data-empty>等待第一条播出记录…</div>
+    <div class="toast hidden" data-toast></div>
+    <div class="reader-foot">
+      <button class="btn primary" data-advance>追读下一段</button>
+      <span class="hint" data-hint></span>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='reader.js') }}"></script>
+</body>
+</html>

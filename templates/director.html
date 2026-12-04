@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>导播台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-role="director">
+  <div class="topbar">
+    <span class="brand">导播台</span>
+    <nav><a href="/director" class="active">导播台</a><a href="/host">主持人</a><a href="/interpreter">译员</a></nav>
+    <span class="spacer"></span>
+    <span class="conn" data-conn>连接中…</span>
+  </div>
+  <div class="wrap wide">
+    <div class="panel">
+      <h1>导播台</h1>
+      <p class="hint">
+        按段号录入原稿和译稿。<strong>整份换稿</strong>时两人仍可继续翻自己那一段；新稿段号重复会被退回，原稿照用。
+      </p>
+      <div class="statgrid" style="margin-top:14px">
+        <div class="stat"><div class="k">当前稿版本</div><div class="v" data-stat-rev>—</div></div>
+        <div class="stat"><div class="k">本稿段数</div><div class="v" data-stat-seg>0</div></div>
+        <div class="stat"><div class="k">已上屏段数</div><div class="v" data-stat-aired>0</div></div>
+        <div class="stat"><div class="k">本稿未播段数</div><div class="v" data-stat-unplayed>0</div></div>
+        <div class="stat"><div class="k">译员落后</div><div class="v" data-stat-lag>0</div></div>
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="panel">
+        <h2>录入 / 整份换稿</h2>
+        <div class="tabs">
+          <button class="btn small active" data-tab="rows">逐段录入</button>
+          <button class="btn small" data-tab="bulk">整份粘贴</button>
+        </div>
+
+        <div data-pane="rows">
+          <div class="script-scroll">
+            <table class="data editor">
+              <thead>
+                <tr><th style="width:110px">段号</th><th>原稿</th><th>译稿</th><th style="width:48px"></th></tr>
+              </thead>
+              <tbody data-rows></tbody>
+            </table>
+          </div>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn small" data-add-row>＋ 增加一段</button>
+          </div>
+        </div>
+
+        <div data-pane="bulk" class="hidden">
+          <p class="hint">每行一段：<code>段号 | 原稿 | 译稿</code>。译稿可留空，但整份必须一次性录完整。</p>
+          <textarea class="bulk" data-bulk placeholder="1 | 各位观众晚上好 | Good evening, everyone&#10;2 | 今天的第一条消息 | Today's first story"></textarea>
+        </div>
+
+        <div class="toast hidden" data-toast style="margin-top:12px"></div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary" data-submit>整份提交换稿</button>
+          <span class="hint">当前稿：<strong data-current-rev>—</strong></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>播出记录（主持人上屏快照）</h2>
+        <p class="hint">译员按这份记录的先后顺序追读；某段上屏后再删改，这里的快照也不变。</p>
+        <div class="script-scroll">
+          <table class="data">
+            <thead><tr><th>#</th><th>段号</th><th>原文</th><th>译文</th></tr></thead>
+            <tbody data-broadcast></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>当前最新稿</h2>
+      <div class="script-scroll">
+        <table class="data">
+          <thead><tr><th style="width:64px">序</th><th style="width:110px">段号</th><th>原稿</th><th>译稿</th><th style="width:80px">状态</th></tr></thead>
+          <tbody data-script></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>两位读稿人</h2>
+      <div class="grid two">
+        <div class="stat"><div class="k">主持人当前段</div><div class="v" data-host-seg>—</div></div>
+        <div class="stat"><div class="k">译员当前段 / 落后</div><div class="v" data-interp-seg>—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='director.js') }}"></script>
+</body>
+</html>
